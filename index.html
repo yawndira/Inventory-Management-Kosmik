@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Local Inventory Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800 flex h-screen overflow-hidden">
+
+  <!-- SIDEBAR -->
+  <aside class="w-64 bg-slate-900 text-white flex flex-col flex-shrink-0">
+    <div class="p-5 border-b border-slate-800">
+      <h1 class="text-xl font-bold text-indigo-400">InvSystem</h1>
+      <p class="text-xs text-gray-400 mt-1">Localhost Edition</p>
+    </div>
+
+    <nav class="flex-1 p-4 space-y-2">
+      <button id="btn-tab-inventory" onclick="switchTab('inventory')" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium transition-colors bg-indigo-600 text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+        Manajemen Stok
+      </button>
+
+      <button id="btn-tab-opname" onclick="switchTab('opname')" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01m-.01 4h.01"></path></svg>
+        Stock Opname
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-slate-800 text-xs text-slate-500 text-center">
+      Status: <span class="text-emerald-400">Offline / Localhost</span>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 flex flex-col overflow-y-auto">
+    <!-- Header Area -->
+    <header class="bg-white border-b border-gray-200 px-8 py-4 flex justify-between items-center sticky top-0 z-10">
+      <h2 id="header-title" class="text-2xl font-bold text-gray-800">Manajemen Stok Utama</h2>
+      <div class="text-xs bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full font-semibold border border-indigo-100">
+        Penyimpanan LocalStorage
+      </div>
+    </header>
+
+    <div class="p-8 space-y-6">
+
+      <!-- Scanner Barcode Section -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <h3 class="text-base font-semibold mb-3 flex items-center gap-2 text-gray-800">
+          <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+          Scanner Barcode / QR Code
+        </h3>
+        <div class="flex flex-col md:flex-row gap-6 items-start">
+          <div id="reader" class="w-full md:w-72 h-48 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 overflow-hidden flex items-center justify-center">
+            <span class="text-xs text-gray-400">Kamera Nonaktif</span>
+          </div>
+          <div class="flex-1 space-y-3">
+            <p class="text-sm text-gray-600">Arahkan kamera ke barcode produk. Hasil scan akan mengisi field Kode Barcode secara otomatis.</p>
+            <div class="flex gap-2">
+              <button onclick="startScanner()" class="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 font-medium transition-colors">Mulai Kamera</button>
+              <button onclick="stopScanner()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm rounded-lg hover:bg-gray-300 font-medium transition-colors">Matikan Kamera</button>
+            </div>
+            <div id="scanned-result" class="font-mono text-sm font-bold text-indigo-600 bg-indigo-50 p-2 rounded border border-indigo-100 min-h-[36px] flex items-center">
+              Belum ada barcode ter-scan
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: MANAJEMEN STOK -->
+      <div id="tab-inventory" class="space-y-6">
+
+        <!-- VIEW 1: TABEL PRODUK UTAMA -->
+        <div id="product-list-view" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div class="p-4 bg-gray-50 border-b border-gray-200 flex justify-between items-center">
+            <div>
+              <h3 class="font-semibold text-gray-800 text-base">Daftar Produk</h3>
+              <p class="text-xs text-gray-500">Klik pada baris produk untuk melihat rincian riwayat batch pengiriman.</p>
+            </div>
+            <button onclick="showBatchForm()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              Tambah Batch Baru
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
+                  <th class="p-3.5">Nama Barang</th>
+                  <th class="p-3.5">Kategori</th>
+                  <th class="p-3.5">Total Stok</th>
+                  <th class="p-3.5">Jumlah Batch</th>
+                  <th class="p-3.5 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="product-table-body" class="divide-y divide-gray-200">
+                <!-- Content via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- FORM INPUT BATCH (Hidden by default, shown when adding batch) -->
+        <div id="batch-form-container" class="hidden bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold text-gray-800" id="form-title">Tambah Batch Baru</h3>
+            <button onclick="hideBatchForm()" class="text-gray-400 hover:text-gray-600 text-sm">✕ Batal</button>
+          </div>
+          <form id="item-form" onsubmit="handleFormSubmit(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Kode Barcode</label>
+              <input type="text" id="item-code" required class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Scan atau ketik kode">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Nama Barang</label>
+              <input type="text" id="item-name" required class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Contoh: Wardah Toner">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Kategori</label>
+              <input type="text" id="item-category" required class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Skincare and Makeup">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Jumlah Masuk (Batch)</label>
+              <input type="number" id="batch-qty" min="1" required class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="0">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="block text-xs font-semibold text-gray-600 uppercase">Nomor Batch / Pengiriman</label>
+                <button type="button" onclick="generateBatchNo()" class="text-[10px] text-indigo-600 hover:underline">Regenerate</button>
+              </div>
+              <input type="text" id="batch-no" required class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-gray-50" placeholder="Terisi Otomatis">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Tanggal Masuk</label>
+              <input type="date" id="batch-date" required class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+            <div class="md:col-span-3 flex justify-end gap-2 mt-2">
+              <button type="button" onclick="hideBatchForm()" class="px-4 py-2 border rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50">Batal</button>
+              <button type="submit" class="px-6 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">Simpan Batch</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- VIEW 2: DETAIL RINCIAN BATCH PRODUK (Hidden by default, shown when clicking product row) -->
+        <div id="product-detail-view" class="hidden space-y-4">
+          <div class="flex items-center justify-between">
+            <button onclick="backToProductList()" class="flex items-center gap-2 text-indigo-600 hover:text-indigo-800 text-sm font-semibold">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+              Kembali ke Daftar Produk
+            </button>
+            <button onclick="showBatchFormForCurrentProduct()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">
+              + Tambah Batch untuk Produk Ini
+            </button>
+          </div>
+
+          <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl flex justify-between items-center">
+            <div>
+              <h4 id="detail-product-name" class="text-xl font-bold text-gray-900"></h4>
+              <p id="detail-product-category" class="text-xs text-gray-500"></p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-gray-500 block">Total Stok Produk</span>
+              <span id="detail-product-stock" class="text-2xl font-extrabold text-emerald-600"></span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="p-4 bg-gray-50 border-b border-gray-200 flex justify-between items-center">
+              <h3 class="font-semibold text-gray-800 text-sm">Riwayat Batch Pengiriman</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
+                    <th class="p-3.5">Nomor Batch</th>
+                    <th class="p-3.5">Jumlah Masuk</th>
+                    <th class="p-3.5">Tanggal Masuk</th>
+                    <th class="p-3.5 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="batch-detail-table-body" class="divide-y divide-gray-200">
+                  <!-- Content via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- TAB 2: STOCK OPNAME -->
+      <div id="tab-opname" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+          <h3 class="text-lg font-semibold mb-1 text-gray-800">Sesi Stock Opname</h3>
+          <p class="text-sm text-gray-500 mb-6">Scan barcode barang untuk menghitung stok fisik secara langsung dan membandingkan selisihnya dengan total stok sistem.</p>
+          
+          <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
+                  <th class="p-3.5">Nama Barang</th>
+                  <th class="p-3.5">Kategori</th>
+                  <th class="p-3.5">Total Stok Sistem</th>
+                  <th class="p-3.5">Stok Fisik</th>
+                  <th class="p-3.5">Selisih</th>
+                  <th class="p-3.5 text-center">Aksi Scan</th>
+                </tr>
+              </thead>
+              <tbody id="opname-table-body" class="divide-y divide-gray-200">
+                <!-- Content via JS -->
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-6 flex justify-end">
+            <button onclick="applyOpname()" class="px-6 py-2.5 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 shadow-sm transition-colors">Selesaikan & Adjust Stok Sistem</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    let inventory = JSON.parse(localStorage.getItem('my_inventory')) || [];
+    let selectedProductCode = null;
+    let opnameData = [];
+    let html5QrcodeScanner = null;
+
+    function generateBatchNo() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const dateStr = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+      const timeStr = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      document.getElementById('batch-no').value = `BATCH-${dateStr}-${timeStr}`;
+    }
+
+    document.getElementById('batch-date').valueAsDate = new Date();
+    generateBatchNo();
+
+    function switchTab(tab) {
+      const btnInv = document.getElementById('btn-tab-inventory');
+      const btnOpn = document.getElementById('btn-tab-opname');
+      const title = document.getElementById('header-title');
+
+      if (tab === 'inventory') {
+        document.getElementById('tab-inventory').classList.remove('hidden');
+        document.getElementById('tab-opname').classList.add('hidden');
+        
+        btnInv.className = "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium transition-colors bg-indigo-600 text-white";
+        btnOpn.className = "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors";
+        title.innerText = "Manajemen Stok Utama";
+      } else {
+        document.getElementById('tab-inventory').classList.add('hidden');
+        document.getElementById('tab-opname').classList.remove('hidden');
+        
+        btnOpn.className = "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium transition-colors bg-indigo-600 text-white";
+        btnInv.className = "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors";
+        title.innerText = "Stock Opname (Penyesuaian Stok)";
+        initOpname();
+      }
+    }
+
+    function startScanner() {
+      html5QrcodeScanner = new Html5Qrcode("reader");
+      html5QrcodeScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 140 } },
+        (decodedText) => {
+          document.getElementById('item-code').value = decodedText;
+          document.getElementById('scanned-result').innerText = `Hasil Scan: ${decodedText}`;
+          
+          const existing = inventory.find(i => i.code === decodedText);
+          if (existing) {
+            document.getElementById('item-name').value = existing.name;
+            document.getElementById('item-category').value = existing.category;
+          }
+
+          if (!document.getElementById('tab-opname').classList.contains('hidden')) {
+            incrementOpname(decodedText);
+          } else {
+            showBatchForm();
+          }
+        }
+      ).catch(err => console.error("Kamera Error:", err));
+    }
+
+    function stopScanner() {
+      if (html5QrcodeScanner) {
+        html5QrcodeScanner.stop().then(() => {
+          document.getElementById('reader').innerHTML = '<span class="text-xs text-gray-400">Kamera Nonaktif</span>';
+          document.getElementById('scanned-result').innerText = 'Belum ada barcode ter-scan';
+        });
+      }
+    }
+
+    function renderProductTable() {
+      const tbody = document.getElementById('product-table-body');
+      tbody.innerHTML = '';
+
+      if (inventory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-400">Belum ada produk terdaftar. Klik 'Tambah Batch Baru' di atas.</td></tr>`;
+        return;
+      }
+
+      inventory.forEach((item) => {
+        const totalStock = item.batches.reduce((sum, b) => sum + Number(b.qty), 0);
+        tbody.innerHTML += `
+          <tr onclick="viewProductDetail('${item.code}')" class="hover:bg-indigo-50/50 cursor-pointer transition-colors">
+            <td class="p-3.5 font-semibold text-gray-900">${item.name}</td>
+            <td class="p-3.5 text-gray-600">${item.category}</td>
+            <td class="p-3.5 font-bold ${totalStock < 5 ? 'text-red-500' : 'text-emerald-600'}">${totalStock}</td>
+            <td class="p-3.5 text-gray-600">${item.batches.length} Batch</td>
+            <td class="p-3.5 text-center">
+              <span class="text-indigo-600 font-medium text-xs hover:underline">Lihat Detail Batch →</span>
+            </td>
+          </tr>
+        `;
+      });
+
+      localStorage.setItem('my_inventory', JSON.stringify(inventory));
+    }
+
+    function viewProductDetail(code) {
+      selectedProductCode = code;
+      const item = inventory.find(i => i.code === code);
+      if (!item) return;
+
+      document.getElementById('detail-product-name').innerText = item.name;
+      document.getElementById('detail-product-category').innerText = `Kategori: ${item.category}`;
+      const totalStock = item.batches.reduce((sum, b) => sum + Number(b.qty), 0);
+      document.getElementById('detail-product-stock').innerText = totalStock;
+
+      const tbody = document.getElementById('batch-detail-table-body');
+      tbody.innerHTML = '';
+
+      item.batches.forEach((batch, batchIdx) => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-gray-50/80 transition-colors">
+            <td class="p-3.5 font-mono text-xs font-semibold text-indigo-600">${batch.no}</td>
+            <td class="p-3.5 font-bold text-emerald-600">+${batch.qty}</td>
+            <td class="p-3.5 text-gray-500">${batch.date}</td>
+            <td class="p-3.5 text-center">
+              <button onclick="deleteBatch('${item.code}', ${batchIdx})" class="text-red-600 hover:text-red-800 font-medium text-xs">Hapus Batch</button>
+            </td>
+          </tr>
+        `;
+      });
+
+      document.getElementById('product-list-view').classList.add('hidden');
+      document.getElementById('product-detail-view').classList.remove('hidden');
+    }
+
+    function backToProductList() {
+      selectedProductCode = null;
+      document.getElementById('product-detail-view').classList.add('hidden');
+      document.getElementById('product-list-view').classList.remove('hidden');
+      renderProductTable();
+    }
+
+    function showBatchForm() {
+      document.getElementById('batch-form-container').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showBatchFormForCurrentProduct() {
+      if (!selectedProductCode) return;
+      const item = inventory.find(i => i.code === selectedProductCode);
+      if (item) {
+        document.getElementById('item-code').value = item.code;
+        document.getElementById('item-name').value = item.name;
+        document.getElementById('item-category').value = item.category;
+      }
+      showBatchForm();
+    }
+
+    function hideBatchForm() {
+      document.getElementById('batch-form-container').classList.add('hidden');
+      resetForm();
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const code = document.getElementById('item-code').value;
+      const name = document.getElementById('item-name').value;
+      const category = document.getElementById('item-category').value;
+      const qty = Number(document.getElementById('batch-qty').value);
+      const batchNo = document.getElementById('batch-no').value;
+      const batchDate = document.getElementById('batch-date').value;
+
+      const existingIndex = inventory.findIndex(i => i.code === code);
+
+      if (existingIndex > -1) {
+        inventory[existingIndex].name = name;
+        inventory[existingIndex].category = category;
+        inventory[existingIndex].batches.push({ qty, no: batchNo, date: batchDate });
+      } else {
+        inventory.push({
+          code,
+          name,
+          category,
+          batches: [{ qty, no: batchNo, date: batchDate }]
+        });
+      }
+
+      hideBatchForm();
+      if (selectedProductCode === code) {
+        viewProductDetail(code);
+      } else {
+        backToProductList();
+      }
+    }
+
+    function deleteBatch(code, batchIdx) {
+      if (confirm('Hapus baris batch pengiriman ini?')) {
+        const itemIdx = inventory.findIndex(i => i.code === code);
+        if (itemIdx > -1) {
+          inventory[itemIdx].batches.splice(batchIdx, 1);
+          if (inventory[itemIdx].batches.length === 0) {
+            inventory.splice(itemIdx, 1);
+            backToProductList();
+          } else {
+            viewProductDetail(code);
+          }
+        }
+      }
+    }
+
+    function resetForm() {
+      document.getElementById('item-form').reset();
+      document.getElementById('batch-date').valueAsDate = new Date();
+      generateBatchNo();
+    }
+
+    function initOpname() {
+      opnameData = inventory.map(item => ({
+        code: item.code,
+        name: item.name,
+        category: item.category,
+        systemStock: item.batches.reduce((sum, b) => sum + Number(b.qty), 0),
+        physicalStock: 0
+      }));
+      renderOpname();
+    }
+
+    function renderOpname() {
+      const tbody = document.getElementById('opname-table-body');
+      tbody.innerHTML = '';
+
+      if (opnameData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-400">Tidak ada barang untuk di-opname. Silakan tambah barang di Manajemen Stok terlebih dahulu.</td></tr>`;
+        return;
+      }
+
+      opnameData.forEach((item, index) => {
+        const selisih = item.physicalStock - item.systemStock;
+        const selisihClass = selisih === 0 ? 'text-gray-400' : (selisih > 0 ? 'text-emerald-600 font-bold' : 'text-red-500 font-bold');
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-gray-50/80 transition-colors">
+            <td class="p-3.5 font-medium text-gray-900">${item.name}</td>
+            <td class="p-3.5 text-gray-600">${item.category}</td>
+            <td class="p-3.5 font-semibold text-gray-700">${item.systemStock}</td>
+            <td class="p-3.5">
+              <input type="number" value="${item.physicalStock}" min="0" onchange="updatePhysicalQty(${index}, this.value)" class="w-20 border rounded-lg p-1.5 text-center focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </td>
+            <td class="p-3.5 ${selisihClass}">${selisih > 0 ? '+'+selisih : selisih}</td>
+            <td class="p-3.5 text-center">
+              <button onclick="updatePhysicalQty(${index}, ${item.physicalStock + 1})" class="px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md text-xs font-semibold">+1 Scan</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function updatePhysicalQty(index, val) {
+      opnameData[index].physicalStock = Number(val);
+      renderOpname();
+    }
+
+    function incrementOpname(code) {
+      const idx = opnameData.findIndex(o => o.code === code);
+      if (idx > -1) {
+        opnameData[idx].physicalStock += 1;
+        renderOpname();
+      }
+    }
+
+    function applyOpname() {
+      if (!confirm('Apakah kamu yakin ingin menyesuaikan stok sistem sesuai hasil hitung fisik ini?')) return;
+
+      opnameData.forEach(op => {
+        const itemIdx = inventory.findIndex(i => i.code === op.code);
+        if (itemIdx > -1) {
+          inventory[itemIdx].batches = [{
+            qty: op.physicalStock,
+            no: `OPNAME-${new Date().toISOString().slice(0,10)}`,
+            date: new Date().toISOString().slice(0,10)
+          }];
+        }
+      });
+
+      renderProductTable();
+      switchTab('inventory');
+      alert('Stok berhasil diperbarui berdasarkan hasil Stock Opname!');
+    }
+
+    renderProductTable();
+  </script>
+</body>
+</html>
